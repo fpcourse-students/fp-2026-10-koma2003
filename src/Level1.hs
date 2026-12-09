@@ -1,5 +1,4 @@
 {- HLINT ignore join' "Use join" -}
-
 -- | Обязательный уровень. Монады Maybe, Point и списка.
 module Level1 where
 
@@ -11,13 +10,11 @@ import Data.Set (Set)
 import Data.Set qualified as Set
 import MetaUtils (todo, todoImpl)
 
-
 -- 1.1. Начальник начальника.
 -- По идентификатору авторизованного сотрудника найдите в базе начальника его начальника.
 -- Авторизацию проверяйте только для исходного сотрудника. Если он не авторизован,
 -- не хватает записи в базе или у кого-то в цепочке не указан нужный начальник,
 -- верните Nothing. Запишите последовательность поисков с помощью монады Maybe.
-
 newtype UserId = UserId { getUserId :: Int64 }
   deriving (Show, Eq, Ord)
 
@@ -39,8 +36,13 @@ hasAuth = Set.member
 type UserDb = Map UserId User
 
 bossBoss :: Auth -> UserDb -> UserId -> Maybe User
-bossBoss = todo "bossBoss"
-
+bossBoss auth db uid = do
+  guard (hasAuth uid auth)
+  u1 <- Map.lookup uid db
+  b1Id <- userBoss u1
+  u2 <- Map.lookup b1Id db
+  b2Id <- userBoss u2
+  Map.lookup b2Id db
 
 -- 1.2. Монада Point.
 -- Дана структура данных Point, которая задаёт координату на плоскости.
@@ -56,36 +58,39 @@ bossBoss = todo "bossBoss"
 -- Продолжение в (>>=) строит по новой точке для каждого из них.
 -- В результате снова только два места. Какие компоненты новых точек
 -- нужно оставить, чтобы каждое вычисление шло в своей координате?
-
 data Point a = Point a a
   deriving (Show, Eq)
 
-todoImpl ''Functor ''Point
+instance Functor Point where
+  fmap f (Point x y) = Point (f x) (f y)
 
-todoImpl ''Applicative ''Point
+instance Applicative Point where
+  pure x = Point x x
+  Point f g <*> Point x y = Point (f x) (g y)
 
-todoImpl ''Monad ''Point
-
+instance Monad Point where
+  Point x y >>= f =
+    let Point x' _ = f x
+        Point _ y' = f y
+    in Point x' y'
 
 -- 1.3. Выразите (>>=) через join и (<$>), а join — через (>>=).
 -- Если известно, что двойное буррито — это буррито и что из начинки буррито X
 -- можно сделать буррито Y, то из буррито X можно сделать буррито Y.
 -- Действительно: заменим начинку буррито X целиком на буррито Y; получим двойное буррито Y.
 -- Но двойное буррито — это буррито.
-
 bind :: Monad m => m a -> (a -> m b) -> m b
-bind = todo "bind"
+bind ma f = join (f <$> ma)
 
 -- Обратно: возьмём двойное буррито Z. Его начинка — уже обычное буррито Z.
 -- Как доготовить такую начинку до обычного буррито Z?
-
 join' :: Monad m => m (m a) -> m a
-join' = todo "join'"
-
+join' mma = mma >>= id
 
 -- 1.4. Используя монаду списка, напишите функцию, которая каждое чётное число
 -- раздваивает. Сохраните порядок элементов.
 -- dubEven [3, 0, -2, 5] == [3, 0, 0, -2, -2, 5]
-
 dubEven :: [Int] -> [Int]
-dubEven = todo "dubEven"
+dubEven xs = do
+  x <- xs
+  if even x then [x, x] else [x]
